@@ -12,7 +12,8 @@ textarea,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:1
 textarea{height:250px}
 label{display:block;margin:15px 0 7px;font-weight:bold}
 button{width:100%;padding:14px;margin-top:20px;background:#1d4ed8;color:white;border:0;border-radius:10px;font-size:16px}
-#status{margin-top:15px;font-size:13px;white-space:pre-wrap}
+button:disabled{opacity:.6}
+#status{margin-top:15px;font-size:13px;white-space:pre-wrap;line-height:2}
 </style>
 </head>
 <body>
@@ -26,15 +27,15 @@ button{width:100%;padding:14px;margin-top:20px;background:#1d4ed8;color:white;bo
 
 <label>انتخاب صدا</label>
 <select id="voice">
+<option value="fa-IR-FaridNeural" selected>Farid - صدای مرد</option>
 <option value="fa-IR-DilaraNeural">Dilara - صدای زن</option>
-<option value="fa-IR-FaridNeural">Farid - صدای مرد</option>
 </select>
 
 <label>سرعت خواندن</label>
 <select id="rate">
 <option value="-20%">آهسته</option>
 <option value="-10%">کمی آهسته</option>
-<option value="+0%">عادی</option>
+<option value="+0%" selected>عادی</option>
 <option value="+10%">کمی سریع</option>
 <option value="+20%">سریع</option>
 </select>
@@ -58,8 +59,10 @@ if(!text.value.trim()){
 status.textContent='لطفاً ابتدا متن را وارد کنید.';
 return;
 }
+
 button.disabled=true;
 status.textContent='در حال تبدیل صدا... لطفاً صبر کنید.';
+
 try{
 const response=await fetch('/api/convert',{
 method:'POST',
@@ -70,18 +73,43 @@ voice:document.getElementById('voice').value,
 rate:document.getElementById('rate').value
 })
 });
+
 if(!response.ok){
-const error=await response.json();
-throw new Error(error.detail||'خطای تبدیل');
+const raw=await response.text();
+let message=raw;
+
+try{
+const parsed=JSON.parse(raw);
+message=parsed.detail||raw;
+}catch(e){}
+
+throw new Error('خطای سرور ('+response.status+'): '+message.slice(0,500));
 }
+
+const contentType=response.headers.get('content-type')||'';
+
+if(!contentType.includes('audio/')){
+const raw=await response.text();
+throw new Error('پاسخ سرور فایل صوتی نیست: '+raw.slice(0,300));
+}
+
 const blob=await response.blob();
+
+if(!blob.size){
+throw new Error('فایل صوتی خالی است.');
+}
+
 const url=URL.createObjectURL(blob);
 const a=document.createElement('a');
 a.href=url;
 a.download='persian-audio.mp3';
+document.body.appendChild(a);
 a.click();
-URL.revokeObjectURL(url);
-status.textContent='تبدیل انجام شد.';
+a.remove();
+
+setTimeout(()=>URL.revokeObjectURL(url),30000);
+status.textContent='تبدیل انجام شد. فایل MP3 آماده دریافت است.';
+
 }catch(e){
 status.textContent='خطا: '+e.message;
 }finally{
