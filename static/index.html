@@ -1,1 +1,93 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Persian TTS Studio</title>
+<style>
+body{font-family:Tahoma,Arial;background:#f1f5f9;color:#172033;margin:0;padding:20px}
+main{max-width:650px;margin:20px auto;background:white;padding:22px;border-radius:16px}
+h2{color:#1e3a8a}
+textarea,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;box-sizing:border-box}
+textarea{height:250px}
+label{display:block;margin:15px 0 7px;font-weight:bold}
+button{width:100%;padding:14px;margin-top:20px;background:#1d4ed8;color:white;border:0;border-radius:10px;font-size:16px}
+#status{margin-top:15px;font-size:13px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<main>
+<h2>Persian TTS Studio</h2>
+<p>تبدیل متن فارسی به فایل صوتی MP3</p>
 
+<label>متن فارسی</label>
+<textarea id="text" maxlength="40000" placeholder="متن خود را اینجا وارد کنید..."></textarea>
+<p id="count">۰ / ۴۰٬۰۰۰</p>
+
+<label>انتخاب صدا</label>
+<select id="voice">
+<option value="fa-IR-DilaraNeural">Dilara - صدای زن</option>
+<option value="fa-IR-FaridNeural">Farid - صدای مرد</option>
+</select>
+
+<label>سرعت خواندن</label>
+<select id="rate">
+<option value="-20%">آهسته</option>
+<option value="-10%">کمی آهسته</option>
+<option value="+0%">عادی</option>
+<option value="+10%">کمی سریع</option>
+<option value="+20%">سریع</option>
+</select>
+
+<button id="convert">تبدیل و دریافت MP3</button>
+<div id="status">متن را وارد کنید.</div>
+</main>
+
+<script>
+const text=document.getElementById('text');
+const status=document.getElementById('status');
+const button=document.getElementById('convert');
+
+text.addEventListener('input',()=>{
+document.getElementById('count').textContent=
+text.value.length.toLocaleString('fa-IR')+' / ۴۰٬۰۰۰';
+});
+
+button.onclick=async()=>{
+if(!text.value.trim()){
+status.textContent='لطفاً ابتدا متن را وارد کنید.';
+return;
+}
+button.disabled=true;
+status.textContent='در حال تبدیل صدا... لطفاً صبر کنید.';
+try{
+const response=await fetch('/api/convert',{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({
+text:text.value,
+voice:document.getElementById('voice').value,
+rate:document.getElementById('rate').value
+})
+});
+if(!response.ok){
+const error=await response.json();
+throw new Error(error.detail||'خطای تبدیل');
+}
+const blob=await response.blob();
+const url=URL.createObjectURL(blob);
+const a=document.createElement('a');
+a.href=url;
+a.download='persian-audio.mp3';
+a.click();
+URL.revokeObjectURL(url);
+status.textContent='تبدیل انجام شد.';
+}catch(e){
+status.textContent='خطا: '+e.message;
+}finally{
+button.disabled=false;
+}
+};
+</script>
+</body>
+</html>
